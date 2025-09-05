@@ -1,0 +1,119 @@
+<!-- Barber Booking Form Embed for Google Sites -->
+<div style="max-width:500px; margin:auto; padding:20px; background:#f4f4f4; border-radius:8px;">
+  <form id="bookingForm" style="background:#fff; padding:20px; border-radius:8px; box-shadow:0 0 10px rgba(0,0,0,0.1);">
+    <input type="text" id="name" placeholder="Full Name" required style="width:100%; padding:10px; margin:10px 0; border-radius:5px; border:1px solid #ccc;">
+    <input type="tel" id="contact" placeholder="Contact Number" required style="width:100%; padding:10px; margin:10px 0; border-radius:5px; border:1px solid #ccc;">
+    <input type="text" id="unit" placeholder="Unit" required style="width:100%; padding:10px; margin:10px 0; border-radius:5px; border:1px solid #ccc;">
+
+    <select id="service" required style="width:100%; padding:10px; margin:10px 0; border-radius:5px; border:1px solid #ccc;">
+      <option value="">Select Service</option>
+      <option value="Haircut">Haircut</option>
+      <option value="Beard Cut">Beard Cut</option>
+      <option value="Shaving">Shaving</option>
+    </select>
+
+    <select id="date" required style="width:100%; padding:10px; margin:10px 0; border-radius:5px; border:1px solid #ccc;"></select>
+    <select id="time" required style="width:100%; padding:10px; margin:10px 0; border-radius:5px; border:1px solid #ccc;"></select>
+
+    <button type="submit" style="width:100%; padding:10px; margin:10px 0; border-radius:5px; background:#4CAF50; color:#fff; border:none; cursor:pointer;">Book Now</button>
+  </form>
+  <p id="successMsg" style="display:none; color:green; font-weight:bold; text-align:center;">Booking submitted successfully!</p>
+</div>
+
+<script>
+const API_URL = 'https://script.google.com/macros/s/AKfycbxOdWbG121EByzFAvJ1sRuCJUrlDqMaR8d_-wUoz6WmKO4H1BlxhhRvxMhTvWa4eXJ9rg/exec';
+const dateSelect = document.getElementById('date');
+const timeSelect = document.getElementById('time');
+const successMsg = document.getElementById('successMsg');
+const weekdays = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+const months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const allSlots = ["09:00","10:00","11:00","12:00","13:00","14:00","15:00","16:00"];
+
+// Generate next 7 days excluding Fridays
+function generateDates() {
+    const days = [];
+    let today = new Date();
+    let i = 0;
+    while(days.length < 7){
+        let d = new Date();
+        d.setDate(today.getDate() + i);
+        if(d.getDay() !== 5){ // skip Friday
+            days.push(d);
+        }
+        i++;
+    }
+    return days;
+}
+
+// Populate date dropdown
+function populateDates() {
+    const dates = generateDates();
+    dateSelect.innerHTML = '';
+    dates.forEach(d => {
+        const opt = document.createElement('option');
+        const formattedDate = `${weekdays[d.getDay()]}-${months[d.getMonth()]} ${String(d.getDate()).padStart(2,'0')}`;
+        opt.value = d.toISOString().split('T')[0]; // ISO for backend
+        opt.textContent = formattedDate;
+        dateSelect.appendChild(opt);
+    });
+}
+
+// Populate time slots
+function generateTimeSlots(date) {
+    timeSelect.innerHTML = '';
+    allSlots.forEach(time => {
+        const opt = document.createElement('option');
+        opt.value = time;
+        opt.textContent = time;
+        timeSelect.appendChild(opt);
+    });
+}
+
+// Initial population
+populateDates();
+generateTimeSlots(dateSelect.value);
+
+// Update slots on date change
+dateSelect.addEventListener('change', e => generateTimeSlots(e.target.value));
+
+// Form submission
+document.getElementById('bookingForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    console.log("Form submitted"); // Debug
+
+    const bookingData = {
+        name: document.getElementById('name').value,
+        contact: document.getElementById('contact').value,
+        unit: document.getElementById('unit').value,
+        service: document.getElementById('service').value,
+        date: dateSelect.value,
+        time: timeSelect.value
+    };
+    console.log("Booking Data:", bookingData); // Debug
+
+    try {
+        const res = await fetch(API_URL, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json' // ⚡ Fix
+            },
+            body: JSON.stringify(bookingData)
+        });
+
+        const result = await res.json();
+        console.log("Server Response:", result); // Debug
+
+        if(result.status === 'success'){
+            successMsg.style.display = 'block';
+            setTimeout(() => successMsg.style.display='none', 4000); // hide after 4s
+            document.getElementById('bookingForm').reset();
+            generateTimeSlots(dateSelect.value);
+        } else {
+            alert('Booking failed, please try again.');
+        }
+    } catch(err){
+        console.error("Error connecting to server:", err);
+        alert('Error connecting to server. Check console for details.');
+    }
+});
+</script>
